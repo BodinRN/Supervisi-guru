@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Guru - Administrasi Berbasis Supervisi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .sidebar-item:hover { background-color: rgba(30, 58, 138, 0.1); }
+    .sidebar-item.active { background-color: #1e3a8a; color: white; }
+    .loader { border: 3px solid #f3f3f3; border-top: 3px solid #1e3a8a; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+  <!-- API Configuration -->
+  <script>
+    const API_CONFIG = {
+      BASE_URL: "https://script.google.com/macros/s/AKfycbw5qvQjSzvJTheXkdphepTKy82_8YWjSTq_9gEiAuZFtWoDidehoIQ92FoDmGlh1O5OKg/exec",
+      HEADERS: { "Content-Type": "application/json" }
+    };
+  </script>
+
+  <!-- Navbar -->
+  <nav class="bg-blue-900 text-white px-6 py-4 shadow-md">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 bg-blue-400 rounded flex items-center justify-center font-bold text-white">AG</div>
+        <h1 class="text-xl font-bold">Admin Guru</h1>
+      </div>
+      <div class="flex items-center gap-4">
+        <span id="userDisplay" class="text-sm opacity-90">Guru</span>
+        <button onclick="logout()" class="bg-red-600 hover:bg-red-700 px-4 py-2 rounded text-sm transition">Keluar</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Layout -->
+  <div class="max-w-7xl mx-auto py-6 px-4">
+    
+    <!-- Flash Messages -->
+    <div id="flashContainer"></div>
+
+    <!-- Sidebar + Content -->
+    <div class="flex gap-6">
+      
+      <!-- Sidebar -->
+      <aside class="w-64 bg-white rounded-lg shadow p-4 flex flex-col gap-2">
+        <h2 class="text-sm font-semibold text-blue-900 mb-4 uppercase tracking-wider">Menu</h2>
+        
+        <button onclick="showPage('dashboard')" id="nav-dashboard" class="sidebar-item active w-full text-left px-4 py-3 rounded text-sm font-medium transition">
+          📊 Dashboard
+        </button>
+        <button onclick="showPage('modul')" id="nav-modul" class="sidebar-item w-full text-left px-4 py-3 rounded text-sm font-medium transition">
+          📚 Modul Ajar
+        </button>
+        <button onclick="showPage('nilai')" id="nav-nilai" class="sidebar-item w-full text-left px-4 py-3 rounded text-sm font-medium transition">
+          ✍️ Input Nilai
+        </button>
+        <button onclick="showPage('siswa')" id="nav-siswa" class="sidebar-item w-full text-left px-4 py-3 rounded text-sm font-medium transition">
+          👥 Data Siswa
+        </button>
+        <button onclick="showPage('supervisi')" id="nav-supervisi" class="sidebar-item w-full text-left px-4 py-3 rounded text-sm font-medium transition">
+          📋 Supervisi (15 Poin)
+        </button>
+        
+        <div class="mt-auto pt-4 border-t border-gray-200">
+          <p class="text-xs text-gray-500">Versi 1.0.0</p>
+          <p class="text-xs text-gray-500">Backend: Apps Script</p>
+        </div>
+      </aside>
+
+      <!-- Content -->
+      <main class="flex-1">
+        
+        <!-- Dashboard -->
+        <div id="page-dashboard" class="page-section">
+          <div class="flex justify-between items-start mb-6">
+            <div>
+              <h2 class="text-2xl font-bold text-gray-900">Dashboard</h2>
+              <p class="text-gray-600">Selamat datang kembali, <span id="guruNama" class="font-medium">Guru</span></p>
+            </div>
+            <div class="text-right">
+              <p class="text-sm text-gray-500" id="tanggalNow"></p>
+            </div>
+          </div>
+
+          <!-- Stats Cards -->
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div class="bg-white p-6 rounded-lg shadow border border-gray-200">
+              <div class="text-gray-400 text-xs uppercase font-semibold mb-1">Modul Ajar</div>
+              <div class="text-3xl font-bold text-blue-900" id="statModul">-</div>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow border border-gray-200">
+              <div class="text-gray-400 text-xs uppercase font-semibold mb-1">Nilai Tersimpan</div>
+              <div class="text-3xl font-bold text-green-600" id="statNilai">-</div>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow border border-gray-200">
+              <div class="text-gray-400 text-xs uppercase font-semibold mb-1">Siswa Terdaftar</div>
+              <div class="text-3xl font-bold text-purple-600" id="statSiswa">-</div>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow border border-gray-200">
+              <div class="text-gray-400 text-xs uppercase font-semibold mb-1">Poin Supervisi</div>
+              <div class="text-3xl font-bold text-orange-600" id="statSupervisi">0 / 15</div>
+            </div>
+          </div>
+
+          <!-- Quick Actions -->
+          <div class="bg-white p-6 rounded-lg shadow border border-gray-200 mb-6">
+            <h3 class="text-lg font-bold text-gray-900 mb-4">Aksi Cepat</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <button onclick="showPage('modul')" class="bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-lg font-medium transition">
+                Buat Modul Ajar
+              </button>
+              <button onclick="showPage('nilai')" class="bg-green-600 hover:bg-green-700 text-white p-4 rounded-lg font-medium transition">
+                Input Nilai Siswa
+              </button>
+              <button onclick="showPage('supervisi')" class="bg-orange-600 hover:bg-orange-700 text-white p-4 rounded-lg font-medium transition">
+                Cek Supervisi
+              </button>
+            </div>
+          </div>
+
+          <!-- Recent Activity -->
+          <div class="bg-white p-6 rounded-lg shadow border border-gray-200">
+            <h3 class="text-lg font-bold text-gray-900 mb-4">Aktivitas Terbaru</h3>
+            <div id="recentActivity" class="space-y-3">
+              <div class="text-center text-gray-500 py-4">Memuat aktivitas...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modul Ajar -->
+        <div id="page-modul" class="page-section hidden">
+          <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-gray-900">Modul Ajar</h2>
+            <button onclick="resetModulForm()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium transition">+ Baru</button>
+          </div>
+
+          <!-- Form -->
+          <div class="bg-white p-6 rounded-lg shadow border border-gray-200 mb-6 max-w-2xl">
+            <h3 class="text-lg font-bold text-gray-900 mb-4">Formulir Modul Ajar</h3>
+            <form id="modulForm" class="space-y-4">
+              <input type="hidden" id="modulId" />
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Nama Guru</label>
+                  <input type="text" id="modulNamaGuru" required class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Mata Pelajaran</label>
+                  <input type="text" id="modulMapel" required class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" />
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Kelas</label>
+                  <input type="text" id="modulKelas" required class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Semester</label>
+                  <select id="modulSemester" class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none">
+                    <option value="Ganjil">Ganjil</option>
+                    <option value="Genap">Genap</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Judul Modul</label>
+                <input type="text" id="modulJudul" required class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Capaian Pembelajaran (CP)</label>
+                <input type="text" id="modulCP" placeholder="Contoh: M.5.1" class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Isi Modul (JSON)</label>
+                <textarea id="modulIsi" rows="4" class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none font-mono text-sm" placeholder='{"materi": "...", "aktivitas": "...", "asesmen": "..."}'></textarea>
+                <p class="text-xs text-gray-500 mt-1">Isi modul dalam format JSON. Kosongkan jika belum ada.</p>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                <select id="modulStatus" class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none">
+                  <option value="Draft">Draft</option>
+                  <option value="Selesai">Selesai</option>
+                </select>
+              </div>
+              <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded font-medium transition">Simpan Modul</button>
+            </form>
+          </div>
+
+          <!-- List -->
+          <div class="bg-white p-6 rounded-lg shadow border border-gray-200">
+            <h3 class="text-lg font-bold text-gray-900 mb-4">Daftar Modul Ajar</h3>
+            <div id="modulList" class="space-y-3">
+              <div class="text-center text-gray-500 py-4">Memuat data...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Input Nilai -->
+        <div id="page-nilai" class="page-section hidden">
+          <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-gray-900">Input Nilai Siswa</h2>
+          </div>
+
+          <div class="bg-white p-6 rounded-lg shadow border border-gray-200 max-w-lg">
+            <h3 class="text-lg font-bold text-gray-900 mb-4">Form Nilai</h3>
+            <form id="nilaiForm" class="space-y-4">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">NIS Siswa</label>
+                <input type="text" id="nilaiNIS" required class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Nama Siswa</label>
+                <input type="text" id="nilaiNama" required class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Mata Pelajaran</label>
+                <input type="text" id="nilaiMapel" required class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Jenis Asesmen</label>
+                <select id="nilaiJenis" class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none">
+                  <option value="Harian">Harian</option>
+                  <option value="UTS">UTS</option>
+                  <option value="UAS">UAS</option>
+                  <option value="Ulangan">Ulangan</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Nilai</label>
+                <input type="number" id="nilaiNilai" min="0" max="100" required class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Catatan</label>
+                <textarea id="nilaiCatatan" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+              </div>
+              <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded font-medium transition">Simpan Nilai</button>
+            </form>
+          </div>
+
+          <div class="mt-6 bg-white p-6 rounded-lg shadow border border-gray-200">
+            <h3 class="text-lg font-bold text-gray-900 mb-4">Rekap Nilai</h3>
+            <div id="nilaiList" class="space-y-2 overflow-x-auto">
+              <table class="min-w-full">
+                <thead class="bg-gray-50">
+                  <tr>
+                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500">NIS</th>
+                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500">Nama</th>
+                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500">Mapel</th>
+                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500">Jenis</th>
+                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500">Nilai</th>
+                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500">Tanggal</th>
+                  </tr>
+                </thead>
+                <tbody id="nilaiTableBody" class="text-sm">
+                  <tr><td colspan="6" class="text-center text-gray-500 py-4">Memuat data...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Data Siswa -->
+        <div id="page-siswa" class="page-section hidden">
+          <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-gray-900">Data Siswa</h2>
+            <button onclick="resetSiswaForm()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium transition">+ Tambah</button>
+          </div>
+
+          <div class="bg-white p-6 rounded-lg shadow border border-gray-200 mb-6 max-w-lg">
+            <h3 class="text-lg font-bold text-gray-900 mb-4">Formulir Siswa</h3>
+            <form id="siswaForm" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">NIS</label>
+                  <input type="text" id="siswaNIS" required class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Nama Siswa</label>
+                  <input type="text" id="siswaNama" required class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Kelas</label>
+                <input type="text" id="siswaKelas" required class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Tanggal Lahir</label>
+                <input type="date" id="siswaTanggalLahir" class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Orang Tua / Wali</label>
+                <input type="text" id="siswaOrangTua" class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" />
+              </div>
+              <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded font-medium transition">Simpan Siswa</button>
+            </form>
+          </div>
+
+          <div class="bg-white p-6 rounded-lg shadow border border-gray-200">
+            <h3 class="text-lg font-bold text-gray-900 mb-4">Daftar Siswa</h3>
+            <div id="siswaList" class="space-y-2">
+              <div class="text-center text-gray-500 py-4">Memuat data...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Supervisi -->
+        <div id="page-supervisi" class="page-section hidden">
+          <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-gray-900">Supervisi Akademik (15 Poin)</h2>
+          </div>
+
+          <div class="bg-white p-6 rounded-lg shadow border border-gray-200">
+            <div class="flex items-center gap-4 mb-6">
+              <div class="flex-1">
+                <label class="block text-sm font-medium text-gray-700 mb-1">Nama Guru</label>
+                <input type="text" id="supNamaGuru" placeholder="Masukkan nama guru" class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" oninput="loadSupervisi()" />
+              </div>
+              <button onclick="loadSupervisi()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium transition">Muat</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4" id="supervisiGrid">
+              <!-- Will be populated by JS -->
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================================
+    // STATE
+    // ============================================================================
+    let currentGuru = "Guru";
+    let currentPage = "dashboard";
+
+    // ============================================================================
+    // API HELPER
+    // ============================================================================
+    async function apiCall(action, data = {}) {
+      try {
+        const response = await fetch(API_CONFIG.BASE_URL, {
+          method: "POST",
+          headers: API_CONFIG.HEADERS,
+          body: JSON.stringify({ action, ...data })
+        });
+        const result = await response.json();
+        return result;
+      } catch (error) {
+        showFlash("Error: " + error.message, "error");
+        return { success: false, error: error.message };
+      }
+    }
+
+    // ============================================================================
+    // NAVIGATION
+    // ============================================================================
+    function showPage(pageName) {
+      // Hide all pages
+      document.querySelectorAll('.page-section').forEach(el => el.classList.add('hidden'));
+      
+      // Update nav active state
+      document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
+      const activeNav = document.getElementById('nav-' + pageName);
+      if (activeNav) activeNav.classList.add('active');
+
+      // Show selected page
+      const page = document.getElementById('page-' + pageName);
+      if (page) {
+        page.classList.remove('hidden');
+        currentPage = pageName;
+      }
+
+      // Load data based on page
+      if (pageName === 'dashboard') loadDashboard();
+      if (pageName === 'modul') loadModul();
+      if (pageName === 'nilai') loadNilai();
+      if (pageName === 'siswa') loadSiswa();
+      if (pageName === 'supervisi') loadSupervisi();
+    }
+
+    // ============================================================================
+    // FLASH MESSAGES
+    // ============================================================================
+    function showFlash(message, type = 'success') {
+      const container = document.getElementById('flashContainer');
+      const div = document.createElement('div');
+      const bgColor = type === 'error' ? 'bg-red-100 text-red-700 border-red-400' : 'bg-green-100 text-green-700 border-green-400';
+      div.className = `max-w-md mx-auto mt-4 p-4 rounded border ${bgColor} text-sm`;
+      div.textContent = message;
+      container.appendChild(div);
+      setTimeout(() => div.remove(), 5000);
+    }
+
+    // ============================================================================
+    // UTILITIES
+    // ============================================================================
+    function formatDateISO(isoString) {
+      if (!isoString) return '-';
+      const d = new Date(isoString);
+      return d.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+
+    function updateTanggal() {
+      const now = new Date();
+      const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' };
+      document.getElementById('tanggalNow').textContent = now.toLocaleDateString('id-ID', options);
+    }
+    setInterval(updateTanggal, 1000);
+    updateTanggal();
+
+    // ============================================================================
+    // DASHBOARD
+    // ============================================================================
+    async function loadDashboard() {
+      document.getElementById('guruNama').textContent = currentGuru;
+      
+      // Load stats
+      const [modulResult, nilaiResult, siswaResult, superResult] = await Promise.all([
+        apiCall('getModul', { namaGuru: currentGuru }),
+        apiCall('getNilai'),
+        apiCall('getSiswa'),
+        apiCall('getSupervisi', { namaGuru: currentGuru })
+      ]);
+
+      if (modulResult.success) {
+        document.getElementById('statModul').textContent = modulResult.records.length;
+      }
+      if (nilaiResult.success) {
+        document.getElementById('statNilai').textContent = nilaiResult.records.length;
+      }
+      if (siswaResult.success) {
+        document.getElementById('statSiswa').textContent = siswaResult.records.length;
+      }
+      if (superResult.success) {
+        const totalPoin = 15;
+        const tercapai = superResult.records.filter(r => r.status === 'Tercapai').length;
+        document.getElementById('statSupervisi').textContent = `${tercapai} / ${totalPoin}`;
+      }
+
+      // Recent activity (simplified - show recent modules)
+      const activityDiv = document.getElementById('recentActivity');
+      if (modulResult.success && modulResult.records.length > 0) {
+        const recent = [...modulResult.records].reverse().slice(0, 5);
+        activityDiv.innerHTML = recent.map(m => `
+          <div class="flex justify-between items-center p-3 border-b border-gray-100 last:border-0">
+            <div>
+              <div class="text-sm font-medium text-gray-900">${m.judulModul}</div>
+              <div class="text-xs text-gray-500">${m.mataPelajaran} • ${m.kelas} • ${m.status}</div>
+            </div>
+            <div class="text-xs text-gray-400">${formatDateISO(m.tanggalDibuat)}</div>
+          </div>
+        `).join('');
+      } else {
+        activityDiv.innerHTML = '<div class="text-center text-gray-500 py-4">Belum ada modul ajar.</div>';
+      }
+    }
+
+    // ============================================================================
+    // MODUL AJAR
+    // ============================================================================
+    function resetModulForm() {
+      document.getElementById('modulForm').reset();
+      document.getElementById('modulId').value = '';
+      document.getElementById('modulNamaGuru').value = currentGuru;
+    }
+
+    async function loadModul() {
+      resetModulForm();
+      const result = await apiCall('getModul', { namaGuru: currentGuru });
+      const listDiv = document.getElementById('modulList');
+      
+      if (result.success && result.records.length > 0) {
+        listDiv.innerHTML = result.records.map(m => `
+          <div class="p-4 border rounded-lg bg-gray-50">
+            <div class="flex justify-between items-start">
+              <div>
+                <div class="text-lg font-bold text-gray-900">${m.judulModul}</div>
+                <div class="text-sm text-gray-600">${m.mataPelajaran} • ${m.kelas} • Semester ${m.semester}</div>
+                <div class="text-xs text-gray-500 mt-1">CP: ${m.cpTerkait || '-'}</div>
+              </div>
+              <span class="px-2 py-1 rounded text-xs font-medium ${m.status === 'Selesai' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}">
+                ${m.status}
+              </span>
+            </div>
+          </div>
+        `).join('');
+      } else {
+        listDiv.innerHTML = '<div class="text-center text-gray-500 py-4">Belum ada modul ajar.</div>';
+      }
+    }
+
+    document.getElementById('modulForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const isiModul = document.getElementById('modulIsi').value.trim();
+      const data = {
+        namaGuru: document.getElementById('modulNamaGuru').value,
+        mataPelajaran: document.getElementById('modulMapel').value,
+        kelas: document.getElementById('modulKelas').value,
+        semester: document.getElementById('modulSemester').value,
+        judulModul: document.getElementById('modulJudul').value,
+        cpTerkait: document.getElementById('modulCP').value,
+        isiModul: isiModul ? JSON.parse(isiModul) : {},
+        status: document.getElementById('modulStatus').value
+      };
+      
+      const result = await apiCall('createModul', data);
+      if (result.success) {
+        showFlash('Modul ajar berhasil disimpan!');
+        resetModulForm();
+        loadModul();
+        loadDashboard();
+      } else {
+        showFlash('Gagal: ' + (result.error || 'Unknown error'), 'error');
+      }
+    });
+
+    // ============================================================================
+    // NILAI SISWA
+    // ============================================================================
+    async function loadNilai() {
+      const result = await apiCall('getNilai');
+      const tbody = document.getElementById('nilaiTableBody');
+      
+      if (result.success && result.records.length > 0) {
+        tbody.innerHTML = result.records.map(n => `
+          <tr class="border-b border-gray-100 last:border-0">
+            <td class="px-4 py-2 text-sm">${n.nis}</td>
+            <td class="px-4 py-2 text-sm">${n.namaSiswa}</td>
+            <td class="px-4 py-2 text-sm">${n.mataPelajaran}</td>
+            <td class="px-4 py-2 text-sm">${n.jenisAsesmen}</td>
+            <td class="px-4 py-2 text-sm font-medium">${n.nilai}</td>
+            <td class="px-4 py-2 text-sm text-gray-500">${formatDateISO(n.tanggal)}</td>
+          </tr>
+        `).join('');
+      } else {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-gray-500 py-4">Belum ada data nilai.</td></tr>';
+      }
+    }
+
+    document.getElementById('nilaiForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = {
+        nis: document.getElementById('nilaiNIS').value,
+        namaSiswa: document.getElementById('nilaiNama').value,
+        mataPelajaran: document.getElementById('nilaiMapel').value,
+        jenisAsesmen: document.getElementById('nilaiJenis').value,
+        nilai: document.getElementById('nilaiNilai').value,
+        catatan: document.getElementById('nilaiCatatan').value
+      };
+      
+      const result = await apiCall('inputNilai', data);
+      if (result.success) {
+        showFlash('Nilai berhasil disimpan!');
+        document.getElementById('nilaiForm').reset();
+        loadNilai();
+        loadDashboard();
+      } else {
+        showFlash('Gagal: ' + (result.error || 'Unknown error'), 'error');
+      }
+    });
+
+    // ============================================================================
+    // DATA SISWA
+    // ============================================================================
+    function resetSiswaForm() {
+      document.getElementById('siswaForm').reset();
+    }
+
+    async function loadSiswa() {
+      resetSiswaForm();
+      const result = await apiCall('getSiswa');
+      const listDiv = document.getElementById('siswaList');
+      
+      if (result.success && result.records.length > 0) {
+        listDiv.innerHTML = result.records.map(s => `
+          <div class="p-4 border rounded-lg bg-gray-50 flex justify-between items-center">
+            <div>
+              <div class="text-sm font-medium text-gray-900">${s.namaSiswa}</div>
+              <div class="text-xs text-gray-500">NIS: ${s.nis} • ${s.kelas}</div>
+            </div>
+          </div>
+        `).join('');
+      } else {
+        listDiv.innerHTML = '<div class="text-center text-gray-500 py-4">Belum ada data siswa.</div>';
+      }
+    }
+
+    document.getElementById('siswaForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = {
+        nis: document.getElementById('siswaNIS').value,
+        namaSiswa: document.getElementById('siswaNama').value,
+        kelas: document.getElementById('siswaKelas').value,
+        tanggalLahir: document.getElementById('siswaTanggalLahir').value,
+        orangTua: document.getElementById('siswaOrangTua').value
+      };
+      
+      const result = await apiCall('createSiswa', data);
+      if (result.success) {
+        showFlash('Data siswa berhasil disimpan!');
+        resetSiswaForm();
+        loadSiswa();
+        loadDashboard();
+      } else {
+        showFlash('Gagal: ' + (result.error || 'Unknown error'), 'error');
+      }
+    });
+
+    // ============================================================================
+    // SUPERVISI (15 POIN)
+    // ============================================================================
+    const SUPERVISI_POIN = [
+      { id: 1, name: "Perencanaan Supervisi", description: "Tujuan, fokus, jadwal, instrumen, sumber daya" },
+      { id: 2, name: "Pemetaan Kebutuhan Guru", description: "Kekuatan dan kelemahan berdasarkan data pembelajaran" },
+      { id: 3, name: "Kesesuaian Kurikulum & Tujuan Belajar", description: "Rencana terkait capaian pembelajaran (CP)" },
+      { id: 4, name: "Kualitas Perencanaan Pembelajaran", description: "Tujuan, urutan kegiatan, media, asesmen" },
+      { id: 5, name: "Kualitas Pelaksanaan Pembelajaran", description: "Teknik diskusi, pertanyaan, partisipasi, manajemen waktu" },
+      { id: 6, name: "Manajemen Kelas & Lingkungan Belajar", description: "Aturan, disiplin, keamanan, inklusi, ruang belajar" },
+      { id: 7, name: "Pemanfaatan Media & Teknologi", description: "Relevansi, efisiensi, aksesibilitas, penggunaan etis" },
+      { id: 8, name: "Penyelenggaraan Asesmen", description: "Desain tugas/uji, rubrik, formatif & sumatif" },
+      { id: 9, name: "Pemanfaatan Data Hasil Belajar", description: "Analisis nilai, kesulitan siswa, remedial, pengayaan" },
+      { id: 10, name: "Observasi Kelas yang Sistematis dan Etis", description: "Instrumen, fokus, prosedur, transparansi" },
+      { id: 11, name: "Umpan Balik yang Konstruktif", description: "Berbasis bukti, spesifik, langkah perbaikan" },
+      { id: 12, name: "Coaching, Mentoring, Pendampingan", description: "Demonstrasi, refleksi, dukungan berulang" },
+      { id: 13, name: "Pengembangan Profesional Kolaboratif", description: "Komunitas belajar, lesson study, riset tindakan kelas" },
+      { id: 14, name: "Komunikasi, Kepercayaan, Etika Supervisi", description: "Kerahasiaan, partisipasi, saling menghormati" },
+      { id: 15, name: "Tindak Lanjut & Evaluasi Berkelanjutan", description: "Rencana perbaikan, dokumentasi, penilaian mutu" }
+    ];
+
+    async function loadSupervisi() {
+      const namaGuru = document.getElementById('supNamaGuru').value || currentGuru;
+      const result = await apiCall('getSupervisi', { namaGuru });
+      
+      const grid = document.getElementById('supervisiGrid');
+      const existingRecords = {};
+      if (result.success && result.records) {
+        result.records.forEach(r => {
+          existingRecords[r.poinSupervisi] = r;
+        });
+      }
+
+      grid.innerHTML = SUPERVISI_POIN.map(poin => {
+        const existing = existingRecords[poin.id.toString()];
+        const status = existing ? existing.status : 'Belum';
+        const catatan = existing ? existing.catatan : '';
+        const statusClass = status === 'Tercapai' ? 'bg-green-100 text-green-700' : status === 'Proses' ? 'bg-yellow-100 text-yellow-700' : 'bg-gray-100 text-gray-500';
+        
+        return `
+          <div class="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
+            <div class="flex justify-between items-start mb-2">
+              <span class="text-xs font-bold bg-blue-100 text-blue-800 px-2 py-1 rounded">Poin ${poin.id}</span>
+              <span class="px-2 py-1 rounded text-xs font-medium ${statusClass}">${status}</span>
+            </div>
+            <h4 class="text-sm font-semibold text-gray-900 mb-1">${poin.name}</h4>
+            <p class="text-xs text-gray-500 mb-3">${poin.description}</p>
+            <div class="space-y-2">
+              <select id="supStatus_${poin.id}" class="w-full px-2 py-1 border border-gray-300 rounded text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="Belum" ${status === 'Belum' ? 'selected' : ''}>Belum</option>
+                <option value="Proses" ${status === 'Proses' ? 'selected' : ''}>Proses</option>
+                <option value="Tercapai" ${status === 'Tercapai' ? 'selected' : ''}>Tercapai</option>
+              </select>
+              <input type="text" id="supCatatan_${poin.id}" value="${catatan || ''}" placeholder="Catatan..." class="w-full px-2 py-1 border border-gray-300 rounded text-xs focus:ring-2 focus:ring-blue-500 outline-none" />
+              <button onclick="updateSupervisi(${poin.id}, '${namaGuru}')" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-1 rounded text-xs transition">Simpan</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function updateSupervisi(poinId, namaGuru) {
+      const status = document.getElementById(`supStatus_${poinId}`).value;
+      const catatan = document.getElementById(`supCatatan_${poinId}`).value;
+      
+      const result = await apiCall('updateSupervisi', {
+        namaGuru: namaGuru,
+        poinId: poinId.toString(),
+        status: status,
+        catatan: catatan
+      });
+      
+      if (result.success) {
+        showFlash(`Poin ${poinId} berhasil diperbarui!`);
+        loadSupervisi();
+        loadDashboard();
+      } else {
+        showFlash('Gagal: ' + (result.error || 'Unknown error'), 'error');
+      }
+    }
+
+    // ============================================================================
+    // INIT
+    // ============================================================================
+    document.getElementById('modulNamaGuru').value = currentGuru;
+    showPage('dashboard');
+
+    function logout() {
+      currentGuru = "Guru";
+      showFlash('Anda telah keluar.');
+      showPage('dashboard');
+    }
+  </script>
+</body>
+</html>
